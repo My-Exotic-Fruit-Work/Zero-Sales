@@ -1,2 +1,1 @@
-im so sorry about code quality, idk why my brain isnt working today.
-Maybe because i woke up at like 2am and never got back to sleep
+> Fork of https://github.com/My-Exotic-Fruit-Work/Sales-Stats to get a spreadsheet of items with 0 sales in the past year.

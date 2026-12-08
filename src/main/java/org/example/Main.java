@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
 
+// code tossed together from https://github.com/My-Exotic-Fruit-Work/Sales-Stats
 public class Main {
   private static final Instant MIN_DATE = LocalDate.of(2026, 1, 1)
           .atStartOfDay().toInstant(ZoneOffset.UTC);
@@ -46,88 +47,24 @@ public class Main {
             .worksheets.values().toArray()[0];
     System.out.println("Parsed product data");
 
-    Map<String, ArrayList<String>> nameToCategoriesMap = new HashMap<>();
-
-    for (Map<String, String> row : products.rows) {
-      String action = row.get("Action");
-      if (!action.equals("Add Product")) continue;
-
-      ArrayList<String> productCategories = new ArrayList<>();
-      String mainCategory = fixCategoryName(row.get("CategoryPath"));
-      if (mainCategory.isBlank()) {
-        mainCategory = "nocategory";
-      }
-
-      productCategories.add(mainCategory);
-      String extraCategoryColumn = fixCategoryName(row.get("CategoryManagement"));
-      if (!extraCategoryColumn.isBlank()) {
-        String[] extraCategories = extraCategoryColumn.split(":");
-        productCategories.addAll(List.of(extraCategories));
-      }
-
-      nameToCategoriesMap.put(
-              getName(row.get("Name")),
-              productCategories
-      );
-    }
-    System.out.println("Parsed categories");
-
     Map<String, Worksheet> worksheets = new LinkedHashMap<>();
 
     Worksheet overall = new Worksheet(new ArrayList<>());
     worksheets.put("Overall", overall);
 
-    HashMap<String, Product> categoryStats = new HashMap<>();
-    ArrayList<Map<String, String>> categoryStatsArray = new ArrayList<>();
-    worksheets.put("Categories", new Worksheet(categoryStatsArray));
+    for (Map<String, String> row : products.rows) {
+      String action = row.get("Action");
+      if (!action.equals("Add Product")) continue;
 
-    Workbook output = new Workbook(worksheets);
-    for (Map.Entry<String, Product> productSet : productsSold.entrySet()) {
-      String productName = productSet.getKey();
-      Product productStats = productSet.getValue();
-
-      List<String> categories = nameToCategoriesMap.get(productName);
-      if (categories == null) continue;
+      String name = getName(row.get("Name"));
+      if (productsSold.containsKey(name)) continue;
 
       Map<String, String> productStatsMap = new LinkedHashMap<>();
-      productStatsMap.put("Name", productName);
-      productStatsMap.put("Quantity Sold", Integer.toString(productStats.quantity));
-      productStatsMap.put("Sales Revenue (£)", outputRevenue(productStats.price));
-
+      productStatsMap.put("Name", name);
       overall.rows.add(productStatsMap);
-
-      for (String category : categories) {
-        worksheets.putIfAbsent(category, new Worksheet(new ArrayList<>()));
-        Worksheet worksheet = worksheets.get(category);
-
-        worksheet.rows.add(productStatsMap);
-
-        categoryStats.putIfAbsent(category, new Product(0,0));
-        Product categorySales = categoryStats.get(category);
-
-        categorySales.quantity += productStats.quantity;
-        categorySales.price += productStats.price;
-
-        worksheet.rows.sort(Comparator.comparingDouble(r -> -Double.parseDouble(r.get("Sales Revenue (£)"))));
-      }
     }
 
-
-    // my brain is NOT working, im sure theres SO much wrong with the logic behind all the code in this project
-    for (Map.Entry<String, Product> category : categoryStats.entrySet()) {
-      Map<String, String> productStatsMap = new LinkedHashMap<>();
-      productStatsMap.put("Name", category.getKey());
-      productStatsMap.put("Quantity Sold", Integer.toString(category.getValue().quantity));
-      productStatsMap.put("Sales Revenue (£)", outputRevenue(category.getValue().price));
-
-      categoryStatsArray.add(productStatsMap);
-    }
-
-    SpreadsheetUtil.write(salesFile.getParent().resolve("sales-this-year.xlsx"), output);
-  }
-
-  private static String outputRevenue(double value) {
-    return String.format("%.0f", value);
+    SpreadsheetUtil.write(salesFile.getParent().resolve("zero-sales.csv"), new Workbook(worksheets));
   }
 
   private static String getName(String name) {
@@ -136,11 +73,6 @@ public class Main {
             .replaceAll("\\s+", " ");
   }
 
-  private static String fixCategoryName(String name) {
-    return name
-            .replace("Home > Shop Online > ", "")
-            .replace("Home > Shop Online", "");
-  }
   private static class Product {
     public int quantity;
     public double price;
